@@ -1,0 +1,138 @@
+import Elara.Prim
+import List
+import Char
+import String
+import Tuple
+
+-- Count the number of occurrences of an entry within a list
+def count : a -> List a -> Int
+let count n l =
+    match l with
+        Nil -> 0
+        Cons x xs -> (if x == n then 1 else 0) + count n xs
+
+
+-- Split a string on '\n'
+def lines : String -> List String
+let lines s = 
+    let lines_ acc s = 
+        if stringIsEmpty s then []
+        else match (stringHead s) with
+             '\n' -> Cons (stringFromList (reverse (stringToList acc))) (lines_ "" (stringTail s))
+             other -> lines_ (stringCons other acc) (stringTail s)
+    
+    if stringIsEmpty s then []
+    else lines_ "" s 
+        
+-- Return the smallest element in a list
+def min : List Int -> Int
+let min list = 
+    match list with
+        [] -> error "List cannot be empty"
+        Cons x [] -> x
+        Cons x xs -> let min_ = min xs in if x < min_ then x else min_
+
+def minBy : (a -> b) -> List a -> a
+let minBy f list = 
+    match list with
+        [] -> error "List cannot be empty"
+        Cons x [] -> x
+        Cons x xs -> let min_ = minBy f xs in if f x < f min_ then x else min_
+
+
+-- Remove the first occurrence of a value within a list, if present, otherwise do nothing
+def removeFirst : List a -> a -> List a
+let removeFirst list target = 
+    match list with
+        [] -> []
+        Cons x xs -> if x == target then xs else Cons x (removeFirst xs target)
+
+
+-- Basic very inefficient selection sort
+def sort : List Int -> List Int
+let sort list = 
+    match list with
+        [] -> []
+        _ -> let minElem = min list in Cons minElem (sort (removeFirst list minElem))
+
+def sortOn : (a -> b) -> List a -> List a
+let sortOn f list =
+    match list with
+        [] -> []
+        _ -> let minElem = minBy f list in
+              Cons minElem (sortOn f (removeFirst list minElem))
+
+
+-- Parse a string e.g. "123" into 123
+def parseInt : String -> Int
+let parseInt str = 
+    let parse_ str acc = 
+        if stringIsEmpty str then acc
+        else
+            let head = stringHead str
+            if Char.isDigit head then parse_ (stringTail str) (acc * 10 + Char.toInt head)
+            else error "not a digit"
+        
+    if stringIsEmpty str then error "empty string"
+    else parse_ str 0
+
+
+-- Return the last element of a list
+def last : List a -> a
+let last list =
+    match list with 
+        [] -> error "empty"
+        Cons x [] -> x
+        Cons x xs -> last xs
+
+def filter : (a -> Bool) -> List a -> List a
+let filter p list =
+    match list with
+        [] -> []
+        Cons x xs -> if p x then Cons x (filter p xs) else filter p xs
+
+def fold : (a -> b -> b) -> b -> List a -> b
+let fold acc init list = 
+    match list with
+        [] -> init
+        Cons x xs -> acc x (fold acc init xs)
+
+def take : Int -> List a -> List a
+let take n list =
+    match list with
+        [] -> []
+        Cons x xs -> if n <= 1 then [x] else Cons x (take (n - 1) xs)
+
+def unique : List a -> List a
+let unique list = 
+    match list with
+        [] -> []
+        Cons x xs -> Cons x (unique (filter (\n -> n != x) xs))
+
+let main = 
+    let! contents = readFile "day1.input.txt"
+
+    let lineList = lines contents
+    println lineList
+
+    let lineInts = List.map parseInt lineList
+    println lineInts
+
+    let counted = List.map (\n -> (n, count n lineInts)) (unique lineInts)
+    println counted
+    
+    let threeMostCommonIds = 
+        take 3 (reverse (sortOn (\(_, n) -> n) counted))
+
+    let threeLeastCommonIds = 
+        take 3 (sortOn (\(_, n) -> n) (filter (\(_, n) -> n != 0) counted))
+    
+    println threeMostCommonIds
+    println threeLeastCommonIds
+
+    let product = fold (\a b -> fst a * b) 1 threeMostCommonIds
+    let product2 = fold (\a b -> fst a * b) 1 threeLeastCommonIds
+
+    
+    println product
+    println product2
